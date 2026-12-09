@@ -292,7 +292,7 @@ export class WiktionaryProvider implements DictionaryProvider {
     if (!heading) return {};
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 7000);
     try {
       let section: string | null = null;
       if (lang === "en") {
@@ -300,10 +300,12 @@ export class WiktionaryProvider implements DictionaryProvider {
       } else {
         // Arabic-script headwords are unvocalised base forms: try "تبرعًا" -> "تبرعا" -> "تبرع" ...
         const titles = await this.existingTitles(lookupCandidates(word, lang), controller.signal).catch(() => [] as string[]);
-        for (const t of titles) {
-          section = await this.fetchSection(t, heading, controller.signal).catch(() => null);
-          if (section) break;
-        }
+        // Fetch every existing spelling at once and keep the first (best) one that has a section,
+        // instead of downloading the pages one after another.
+        const sections = await Promise.all(
+          titles.map((t) => this.fetchSection(t, heading, controller.signal).catch(() => null))
+        );
+        section = sections.find((s) => s) ?? null;
       }
       // Wiktionary titles are case-sensitive: "ramallah" -> "Ramallah", "new york" -> "New York"
       if (!section && /\p{Ll}/u.test(word)) {

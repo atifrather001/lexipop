@@ -10,7 +10,7 @@ export class DatamuseProvider implements DictionaryProvider {
 
   private async fetchRel(rel: string, word: string): Promise<string[]> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 6000);
     try {
       const res = await fetch(
         `https://api.datamuse.com/words?${rel}=${encodeURIComponent(word)}&max=25`,

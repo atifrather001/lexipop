@@ -12,7 +12,7 @@ export class FreeDictionaryProvider implements DictionaryProvider {
     if (lang !== "en") return {};
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 7000);
 
     try {
       const res = await fetch(`${BASE}/${encodeURIComponent(word)}`, {

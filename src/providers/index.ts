@@ -48,6 +48,18 @@ export async function lookupWord(
     };
   }
 
+  // Start the MyMemory meanings at the same time as the dictionaries instead of after them.
+  // They are only used for the languages Wiktionary does not cover, but asking early means
+  // the Urdu/Arabic/English meaning is ready as soon as the dictionaries finish.
+  const fallbackTargets: string[] =
+    lang === "en" ? [...TRANSLATION_LANGS] : ["en", ...TRANSLATION_LANGS.filter((l) => l !== lang)];
+  const fallback = new Map<string, Promise<string | null>>(
+    fallbackTargets.map((l) => [
+      l,
+      (lang === "en" ? myMemoryTranslate(word, l) : myMemoryTranslatePair(word, lang, l)).catch(() => null),
+    ])
+  );
+
   const results = await Promise.allSettled(
     active.map((p) => p.lookup(word, lang))
   );
@@ -130,7 +142,7 @@ export async function lookupWord(
   if (lang === "en") {
     const missing = TRANSLATION_LANGS.filter((l) => !(trans[l]?.length));
     if (missing.length) {
-      const results2 = await Promise.all(missing.map((l) => myMemoryTranslate(word, l)));
+      const results2 = await Promise.all(missing.map((l) => fallback.get(l) ?? myMemoryTranslate(word, l)));
       results2.forEach((t, i) => {
         const l = missing[i]!;
         if (t) {
@@ -145,7 +157,7 @@ export async function lookupWord(
   // so always give a meaning in English plus the sister language via MyMemory.
   if (lang !== "en") {
     const targets = ["en", ...TRANSLATION_LANGS.filter((l) => l !== lang)].filter((l) => !(trans[l]?.length));
-    const results3 = await Promise.all(targets.map((l) => myMemoryTranslatePair(word, lang, l)));
+    const results3 = await Promise.all(targets.map((l) => fallback.get(l) ?? myMemoryTranslatePair(word, lang, l)));
     results3.forEach((t, i) => {
       const l = targets[i]!;
       if (t) {

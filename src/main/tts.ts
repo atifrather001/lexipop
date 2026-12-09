@@ -13,10 +13,14 @@ const VOICES: Record<string, string> = {
 };
 
 /** Unload a voice after this long without use (each one holds ~100 MB of RAM). */
-const IDLE_MS = 5 * 60 * 1000;
+const IDLE_MS = 30 * 60 * 1000;
 
-type Engine = { tts: any; timer: NodeJS.Timeout | null };
+type Engine = { tts: Promise<any | null>; timer: NodeJS.Timeout | null };
 const engines = new Map<string, Engine>();
+
+/** Recently spoken words, so pressing play again is instant. */
+const wavCache = new Map<string, Uint8Array>();
+const WAV_CACHE_MAX = 100;
 let sherpa: any | null | undefined;
 
 function voicesDir(): string {
@@ -39,7 +43,7 @@ export function offlineVoices(): string[] {
   return Object.keys(VOICES).filter((l) => fs.existsSync(path.join(voicesDir(), VOICES[l]!)));
 }
 
-function engineFor(lang: string): any | null {
+function engineFor(lang: string): Promise<any | null> | null {
   const rel = VOICES[lang];
   if (!rel) return null;
   let e = engines.get(lang);
@@ -48,18 +52,28 @@ function engineFor(lang: string): any | null {
     const dir = voicesDir();
     const model = path.join(dir, rel);
     if (!lib || !fs.existsSync(model)) return null;
-    const tts = new lib.OfflineTts({
+    const config = {
       model: {
         vits: {
           model,
           tokens: path.join(path.dirname(model), "tokens.txt"),
           dataDir: path.join(dir, "espeak-ng-data"),
         },
-        numThreads: 2,
+        numThreads: 4,
         provider: "cpu",
         debug: false,
       },
       maxNumSentences: 1,
+    };
+    // Load the model off the main thread when this sherpa-onnx build supports it
+    const tts: Promise<any | null> = (
+      typeof lib.OfflineTts.createAsync === "function"
+        ? lib.OfflineTts.createAsync(config)
+        : Promise.resolve().then(() => new lib.OfflineTts(config))
+    ).catch((err: unknown) => {
+      console.error(`[LexiPop] could not load the ${lang} voice:`, err);
+      engines.delete(lang);
+      return null;
     });
     e = { tts, timer: null };
     engines.set(lang, e);
@@ -93,13 +107,25 @@ function toWav(samples: Float32Array, sampleRate: number): Uint8Array {
 }
 
 /** Speak text with the bundled voice; returns a WAV file, or null if there is no voice for it. */
-export function synthesize(text: string, lang: string): Uint8Array | null {
+export async function synthesize(text: string, lang: string): Promise<Uint8Array | null> {
   const t = text.trim().slice(0, 1000);
   if (!t) return null;
-  const tts = engineFor(lang);
+  const key = `${lang}|${t}`;
+  const hit = wavCache.get(key);
+  if (hit) return hit;
+  const tts = await engineFor(lang);
   if (!tts) return null;
   // Electron forbids native "external" buffers: ask sherpa-onnx to copy the samples instead
-  const audio = tts.generate({ text: t, sid: 0, speed: 0.9, enableExternalBuffer: false });
+  const req = { text: t, sid: 0, speed: 0.9, enableExternalBuffer: false };
+  const audio = typeof tts.generateAsync === "function" ? await tts.generateAsync(req) : tts.generate(req);
   if (!audio?.samples?.length) return null;
-  return toWav(audio.samples as Float32Array, audio.sampleRate as number);
+  const wav = toWav(audio.samples as Float32Array, audio.sampleRate as number);
+  if (wavCache.size >= WAV_CACHE_MAX) wavCache.delete(wavCache.keys().next().value!);
+  wavCache.set(key, wav);
+  return wav;
+}
+
+/** Load a voice in the background (e.g. at startup) so the first play doesn't wait for it. */
+export function warmUp(lang: string): void {
+  void engineFor(lang);
 }

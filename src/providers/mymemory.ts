@@ -10,7 +10,7 @@ export async function myMemoryTranslate(text: string, target: string): Promise<s
 /** Translate text (max 500 bytes per request) between any two languages. Returns null on failure. */
 export async function myMemoryTranslatePair(text: string, source: string, target: string): Promise<string | null> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
+  const timeout = setTimeout(() => controller.abort(), 6000);
   try {
     const params = new URLSearchParams({ q: text, langpair: `${source}|${target}` });
     const res = await fetch(`${API}?${params}`, {

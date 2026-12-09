@@ -9,7 +9,7 @@ import { PopupWindow } from "./popup.js";
 import { createTray } from "./tray.js";
 import { registerHotkeys } from "./hotkeys.js";
 import { lookupWord } from "../providers/index.js";
-import { offlineVoices, synthesize } from "./tts.js";
+import { offlineVoices, synthesize, warmUp } from "./tts.js";
 import { lookupEncyclopedia } from "../providers/wikipedia.js";
 import { getRates, type RateTable } from "../providers/rates.js";
 import { translateText } from "../providers/textTranslate.js";
@@ -181,6 +181,9 @@ app.whenReady().then(async () => {
     .start()
     .then(() => console.log("[LexiPop] Ctrl+Right-click hook active"))
     .catch((err) => console.error("[LexiPop] input helper failed to start:", err));
+
+  // Load the Urdu voice in the background so the first Urdu pronunciation plays quickly
+  setTimeout(() => warmUp("ur"), 3000);
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -417,7 +420,7 @@ ipcMain.handle(
 ipcMain.handle("tts:voices", async (): Promise<string[]> => offlineVoices());
 ipcMain.handle("tts:speak", async (_event, text: string, lang: string): Promise<Uint8Array | null> => {
   try {
-    return synthesize(String(text ?? ""), String(lang ?? ""));
+    return await synthesize(String(text ?? ""), String(lang ?? ""));
   } catch (err) {
     console.error("[LexiPop] offline TTS failed:", err);
     return null;
