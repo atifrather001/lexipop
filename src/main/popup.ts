@@ -1,5 +1,5 @@
 /* LexiPop - frameless always-on-top popup shown near the cursor */
-import { BrowserWindow, ipcMain, screen } from "electron";
+import { BrowserWindow, ipcMain, nativeTheme, screen } from "electron";
 
 const POPUP_W = 560;
 const POPUP_H = 480;
@@ -51,7 +51,7 @@ export class PopupWindow {
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
-      backgroundColor: "#eef4ee",
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#121a15" : "#eef4ee",
       webPreferences: {
         preload: this.preload,
         contextIsolation: true,

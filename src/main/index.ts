@@ -1,6 +1,7 @@
 /* LexiPop - Electron main process */
-import { app, BrowserWindow, ipcMain, Menu, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell } from "electron";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { LexiPopDB } from "./db.js";
 import { InputHelper } from "./inputHelper.js";
@@ -82,6 +83,14 @@ function buildAppMenu(): void {
       { role: "fileMenu" },
       { role: "editMenu" },
       { role: "viewMenu" },
+      {
+        label: "Theme",
+        submenu: [
+          { label: "Light", type: "radio", checked: currentTheme() === "light", click: () => setTheme("light") },
+          { label: "Dark", type: "radio", checked: currentTheme() === "dark", click: () => setTheme("dark") },
+          { label: "Match Windows", type: "radio", checked: currentTheme() === "system", click: () => setTheme("system") },
+        ],
+      },
       { role: "windowMenu" },
       { label: "Help", submenu: [{ label: "About LexiPop", click: showAbout }] },
     ])
@@ -98,6 +107,40 @@ process.on("unhandledRejection", (err) => console.error("[LexiPop] unhandledReje
 // NOTE: do not add --disable-features=VizDisplayCompositor or --no-sandbox
 // here. Electron must be run from a local (non-OneDrive) folder; see README.
 
+/* ---- Theme: Light / Dark / Match Windows (saved in the DB, applied to every window) ---- */
+type ThemeMode = "light" | "dark" | "system";
+const THEMES: ThemeMode[] = ["light", "dark", "system"];
+
+/** Window background shown before the page paints (matches --bx-bg in index.css). */
+function windowBg(): string {
+  return nativeTheme.shouldUseDarkColors ? "#121a15" : "#eef4ee";
+}
+
+function currentTheme(): ThemeMode {
+  return nativeTheme.themeSource as ThemeMode;
+}
+
+function setTheme(mode: string): ThemeMode {
+  const m: ThemeMode = THEMES.includes(mode as ThemeMode) ? (mode as ThemeMode) : "system";
+  nativeTheme.themeSource = m;
+  try {
+    db.setMeta("theme", m);
+  } catch {
+    // not saved; still applied for this session
+  }
+  buildAppMenu();
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send("theme:changed", m);
+  return m;
+}
+
+// Keep window backgrounds right when the theme (or the Windows setting) changes
+nativeTheme.on("updated", () => {
+  for (const w of BrowserWindow.getAllWindows()) w.setBackgroundColor(windowBg());
+});
+
+ipcMain.handle("theme:get", async (): Promise<ThemeMode> => currentTheme());
+ipcMain.handle("theme:set", async (_e, mode: string): Promise<ThemeMode> => setTheme(mode));
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 820,
@@ -107,7 +150,7 @@ function createWindow(): void {
     title: "LexiPop",
     titleBarStyle: "default",
     autoHideMenuBar: true,
-    backgroundColor: "#eef4ee",
+    backgroundColor: windowBg(),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -167,6 +210,12 @@ app.whenReady().then(async () => {
     return;
   }
   await dbReady;
+  try {
+    const saved = db.getMeta("theme");
+    nativeTheme.themeSource = saved && THEMES.includes(saved as ThemeMode) ? (saved as ThemeMode) : "system";
+  } catch {
+    nativeTheme.themeSource = "system";
+  }
   buildAppMenu();
   createWindow();
 
@@ -369,7 +418,9 @@ ipcMain.handle("app:openExternal", async (_event, url: string): Promise<boolean>
     const u = new URL(url);
     const ok =
       u.protocol === "https:" &&
-      EXTERNAL_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+      (EXTERNAL_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`)) ||
+        // LexiPop's own GitHub page (About -> GitHub / Report issue / Source)
+        (u.hostname === "github.com" && /^\/atifrather001\/lexipop(\/|$)/i.test(u.pathname)));
     if (!ok) return false;
     await shell.openExternal(u.toString());
     return true;
@@ -429,6 +480,17 @@ ipcMain.handle("tts:speak", async (_event, text: string, lang: string): Promise<
 
 ipcMain.handle("app:getVersion", async (): Promise<string> => {
   return app.getVersion();
+});
+/** Version details for the About dialog. */
+ipcMain.handle("app:getInfo", async () => {
+  const name = process.platform === "win32" ? "Windows" : process.platform === "darwin" ? "macOS" : "Linux";
+  return {
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    os: `${name} ${os.release()} (${process.arch})`,
+  };
 });
 ipcMain.handle("app:getPlatform", async (): Promise<string> => {
   return process.platform;

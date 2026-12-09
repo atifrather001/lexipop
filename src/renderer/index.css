@@ -225,3 +225,59 @@
 }
 .lx-close:hover { transform: scale(1.08); box-shadow: 0 0 0 1px rgba(255,255,255,0.35) inset, 0 6px 18px rgba(239,68,68,0.7); }
 .lx-close:active { transform: scale(0.96); }
+
+
+/* ===== Dark theme =====
+   Applied when the theme is "Dark", or "Match Windows" while Windows is dark
+   (the main process sets nativeTheme.themeSource, which drives prefers-color-scheme). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bx-bg: #121a15;
+    --bx-panel: #1a241e;
+    --bx-bar: #22352a;
+    --bx-bar-text: #bfe6c9;
+    --bx-border: #2f4a3a;
+    --bx-text: #e3ebe5;
+    --bx-muted: #9db0a3;
+    --bx-link: #74d494;
+    --bx-accent: #4cc275;
+  }
+  ::selection { background: #2f6b45; }
+
+  /* Fixed light colours used directly in components */
+  .bg-white, .bg-white\/90 { background-color: var(--bx-panel); }
+  .bg-slate-50, .hover\:bg-slate-50:hover { background-color: #1f2c24; }
+  .hover\:bg-slate-200\/70:hover { background-color: rgba(255, 255, 255, 0.08); }
+  .bg-green-50 { background-color: #183324; }
+  .bg-amber-50 { background-color: #33290f; }
+  .text-slate-900 { color: #eef3ef; }
+  .text-slate-800 { color: #e3ebe5; }
+  .text-slate-700 { color: #cfdad2; }
+  .text-slate-600, .text-slate-500 { color: var(--bx-muted); }
+  .text-slate-400 { color: #7d8f83; }
+  .text-slate-300 { color: #5d6e63; }
+  .text-green-800 { color: #8fdcaa; }
+  .text-red-800, .text-red-700 { color: #fca5a5; }
+  .text-amber-900, .text-amber-800 { color: #fcd34d; }
+  .border-slate-200, .border-slate-100 { border-color: var(--bx-border); }
+  .border-amber-300 { border-color: #7a5c14; }
+}
+
+/* Error header, plus dark versions of LexiPop's own classes (in the components layer, so utility classes still win) */
+@layer components {
+  .bx-error-head { background: #fde8e8; color: #991b1b; }
+  @media (prefers-color-scheme: dark) {
+    .bx-toolbar { background: linear-gradient(#2c6339, #1d4628); border-color: #163620; }
+    .bx-input, .bx-select, .bx-btn, .bx-section, .bx-chip { background: var(--bx-panel); color: var(--bx-text); }
+    .bx-input:focus { box-shadow: 0 0 0 2px #2f6b45; }
+    .bx-btn:hover { background: #24332a; }
+    .bx-btn:active { background: #2b3d32; }
+    .bx-icon-btn { color: var(--bx-muted); }
+    .bx-icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .bx-section-head { background: linear-gradient(#273d30, var(--bx-bar)); }
+    .bx-tag { background: #1f2c24; }
+    .bx-statusbar { background: #16201a; }
+    .bx-error-head { background: #3a1f1f; color: #fca5a5; }
+  }
+}

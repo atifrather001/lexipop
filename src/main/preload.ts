@@ -63,14 +63,28 @@ const api = {
   app: {
     getVersion: (): Promise<string> => ipcRenderer.invoke("app:getVersion"),
     getPlatform: (): Promise<string> => ipcRenderer.invoke("app:getPlatform"),
+    /** Version, Electron/Chromium/Node and OS details for the About dialog. */
+    getInfo: (): Promise<{ version: string; electron: string; chrome: string; node: string; os: string }> =>
+      ipcRenderer.invoke("app:getInfo"),
     /** Fired when "About LexiPop" is chosen from the tray or the Help menu. */
     onAbout: (cb: () => void): (() => void) => {
       const handler = () => cb();
       ipcRenderer.on("app:about", handler);
       return () => ipcRenderer.removeListener("app:about", handler);
     },
-    /** Opens Wikipedia / Wikidata / OpenStreetMap links in the default browser. */
+    /** Opens Wikipedia / Wikidata / OpenStreetMap / LexiPop GitHub links in the default browser. */
     openExternal: (url: string): Promise<boolean> => ipcRenderer.invoke("app:openExternal", url),
+  },
+  theme: {
+    /** "light" | "dark" | "system" (Match Windows). */
+    get: (): Promise<string> => ipcRenderer.invoke("theme:get"),
+    set: (mode: string): Promise<string> => ipcRenderer.invoke("theme:set", mode),
+    /** Fired when the theme is changed from the menu or another window. */
+    onChange: (cb: (mode: string) => void): (() => void) => {
+      const handler = (_e: unknown, mode: string) => cb(mode);
+      ipcRenderer.on("theme:changed", handler);
+      return () => ipcRenderer.removeListener("theme:changed", handler);
+    },
   },
   tts: {
     /** Languages that have a bundled offline voice. */

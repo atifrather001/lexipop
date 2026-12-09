@@ -70,6 +70,20 @@ export default function App() {
   const [showAbout, setShowAbout] = useState(false);
   const closeAbout = useCallback(() => setShowAbout(false), []);
 
+  // Theme: Light / Dark / Match Windows (the colours themselves follow prefers-color-scheme in index.css)
+  const [theme, setThemeState] = useState<string>("system");
+  useEffect(() => {
+    const t = api()?.theme;
+    t?.get?.().then((m: string) => setThemeState(m)).catch(() => {});
+    return t?.onChange?.((m: string) => setThemeState(m));
+  }, []);
+  const cycleTheme = useCallback(() => {
+    const next = theme === "light" ? "dark" : theme === "dark" ? "system" : "light";
+    setThemeState(next);
+    api()?.theme?.set?.(next).catch(() => {});
+  }, [theme]);
+  const themeLabel = theme === "light" ? "Light" : theme === "dark" ? "Dark" : "Match Windows";
+
   // "About LexiPop" from the tray menu or Help menu
   useEffect(() => {
     if (IS_POPUP) return;
@@ -337,6 +351,31 @@ export default function App() {
         {!IS_POPUP && (
           <button
             type="button"
+            className="bx-icon-btn text-white hover:bg-white/20"
+            onClick={cycleTheme}
+            title={`Theme: ${themeLabel} (click to change)`}
+            aria-label={`Theme: ${themeLabel}`}
+          >
+            {theme === "light" ? (
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
+            ) : theme === "dark" ? (
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="12" rx="2" />
+                <path d="M8 20h8M12 16v4" />
+              </svg>
+            )}
+          </button>
+        )}
+        {!IS_POPUP && (
+          <button
+            type="button"
             className="bx-icon-btn text-white hover:bg-white/20 font-semibold"
             onClick={() => setShowAbout(true)}
             title="About LexiPop"
@@ -363,7 +402,7 @@ export default function App() {
         <main className="flex-1 min-w-0 overflow-y-auto p-3">
           {mode === "word" && result.error && !entry && (
             <div className="bx-section">
-              <div className="bx-section-head" style={{ background: "#fde8e8", color: "#991b1b" }}>Lookup error</div>
+              <div className="bx-section-head bx-error-head">Lookup error</div>
               <div className="bx-section-body text-red-800">{result.error}</div>
             </div>
           )}

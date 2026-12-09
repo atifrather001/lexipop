@@ -48,7 +48,7 @@ export function TextTranslationPane({ result }: { result: TextTranslationResult 
 
       {result.error && (
         <div className="bx-section">
-          <div className="bx-section-head" style={{ background: "#fde8e8", color: "#991b1b" }}>Translation error</div>
+          <div className="bx-section-head bx-error-head">Translation error</div>
           <div className="bx-section-body text-red-800">{result.error}</div>
         </div>
       )}
